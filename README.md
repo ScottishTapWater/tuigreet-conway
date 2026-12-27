@@ -1,6 +1,6 @@
 # tuigreet-conway
 
-A personal tuigreet build with a Conway's Game of Life background and the Carbon-14 palette. The package installs the executable as `/usr/bin/tuigreet`, provides `greetd-greeter` and conflicts with the stock `greetd-tuigreet` package.
+An animated Conway's Game of Life background for tuigreet. The package installs the executable as `/usr/bin/tuigreet`, provides `greetd-greeter` and conflicts with the stock `greetd-tuigreet` package.
 
 From a Git checkout, run `./generate-patch` and then `makepkg -si`. The package includes a theme at `/usr/share/tuigreet/carbon-14.toml`. To use it, set greetd's default session command to `/usr/bin/tuigreet --config /usr/share/tuigreet/carbon-14.toml`. The theme starts a UWSM-managed Hyprland session.
 
