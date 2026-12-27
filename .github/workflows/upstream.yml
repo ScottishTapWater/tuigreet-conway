@@ -33,6 +33,7 @@ jobs:
           curl -fsSL "https://github.com/tuigreet/tuigreet/archive/refs/tags/$latest.tar.gz" -o "$archive"
           digest=$(sha256sum "$archive" | cut -d ' ' -f 1)
           sed -i -E "s/^pkgver=.*/pkgver=$latest/;s/^pkgrel=.*/pkgrel=1/; /^sha256sums=/s/[0-9a-f]{64}/$digest/" PKGBUILD
+          ./generate-patch
           useradd -m builder
           install -o builder -g builder PKGBUILD conway.patch "$archive" /home/builder/
           runuser -u builder -- bash -ec 'cd /home/builder && makepkg --printsrcinfo' > .SRCINFO

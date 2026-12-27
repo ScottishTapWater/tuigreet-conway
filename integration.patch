@@ -1,0 +1,183 @@
+diff --git a/crates/tuigreet-config/src/schema.rs b/crates/tuigreet-config/src/schema.rs
+index 68b4a85..86d6e5b 100644
+--- a/crates/tuigreet-config/src/schema.rs
++++ b/crates/tuigreet-config/src/schema.rs
+@@ -492,7 +492,7 @@ pub struct ThemeConfig {
+ #[derive(Debug, Clone, Deserialize, Serialize, Default, PartialEq)]
+ pub struct BackgroundConfig {
+   /// Which animation to run. `None` or `"none"` disables animations.
+-  /// Currently supported: `"doom"`, `"matrix"`.
++  /// Currently supported: `"doom"`, `"matrix"`, `"life"`.
+   #[serde(default)]
+   pub kind: Option<String>,
+ 
+diff --git a/crates/tuigreet/src/greeter.rs b/crates/tuigreet/src/greeter.rs
+index d07ae76..365bddc 100644
+--- a/crates/tuigreet/src/greeter.rs
++++ b/crates/tuigreet/src/greeter.rs
+@@ -788,7 +788,8 @@ impl Greeter {
+     opts.optopt(
+       "",
+       "background",
+-      "background animation to render behind the login UI ('doom' or 'none')",
++      "background animation to render behind the login UI ('life', 'matrix', \
++       'doom' or 'none')",
+       "NAME",
+     );
+     opts.optopt(
+@@ -1156,6 +1157,7 @@ impl Greeter {
+           bottom: parse(&cfg.doom.bottom_color, d.bottom),
+         })
+       },
++      Kind::Life => AnimationSpec::Life,
+       Kind::Matrix => {
+         let d = matrix::Options::default();
+         AnimationSpec::Matrix(matrix::Options {
+diff --git a/crates/tuigreet/src/main.rs b/crates/tuigreet/src/main.rs
+index d7cca21..b6cdf7e 100644
+--- a/crates/tuigreet/src/main.rs
++++ b/crates/tuigreet/src/main.rs
+@@ -72,6 +72,7 @@ where
+   {
+     enable_raw_mode()?;
+     execute!(io::stdout(), EnterAlternateScreen)?;
++    ui::carbon::palette(true);
+   }
+ 
+   let mut terminal = Terminal::new(backend)?;
+@@ -178,6 +179,7 @@ where
+           power::run(&greeter, command).await,
+           PowerPostAction::ClearScreen
+         ) {
++          ui::carbon::palette(false);
+           execute!(io::stdout(), LeaveAlternateScreen)?;
+           terminal.set_cursor_position((1, 1))?;
+           terminal.clear()?;
+@@ -217,6 +219,7 @@ async fn exit(greeter: &mut Greeter, status: AuthStatus) {
+   #[cfg(not(test))]
+   clear_screen();
+ 
++  ui::carbon::palette(false);
+   let _ = execute!(io::stdout(), LeaveAlternateScreen, Hide);
+   let _ = disable_raw_mode();
+ 
+@@ -230,6 +233,7 @@ fn register_panic_handler() {
+     #[cfg(not(test))]
+     clear_screen();
+ 
++    ui::carbon::palette(false);
+     let _ = execute!(io::stdout(), LeaveAlternateScreen, Hide);
+     let _ = disable_raw_mode();
+ 
+diff --git a/crates/tuigreet/src/ui/bg_animation/mod.rs b/crates/tuigreet/src/ui/bg_animation/mod.rs
+index dff1af6..6e7c637 100644
+--- a/crates/tuigreet/src/ui/bg_animation/mod.rs
++++ b/crates/tuigreet/src/ui/bg_animation/mod.rs
+@@ -1,6 +1,8 @@
+ //! Background animations rendered behind the login UI.
+ 
++#[allow(dead_code)] mod board;
+ pub mod doom;
++mod life;
+ pub mod matrix;
+ 
+ use std::str::FromStr;
+@@ -24,6 +26,7 @@ pub trait Animation: Send + Sync {
+ pub enum Kind {
+   Doom,
+   Matrix,
++  Life,
+ }
+ 
+ /// Catalog entry for a registered animation kind.
+@@ -46,6 +49,11 @@ pub const KINDS: &[KindInfo] = &[
+     name:  "matrix",
+     label: "Matrix",
+   },
++  KindInfo {
++    kind:  Kind::Life,
++    name:  "life",
++    label: "Conway’s Life",
++  },
+ ];
+ 
+ impl Kind {
+@@ -54,6 +62,7 @@ impl Kind {
+     match name.trim().to_ascii_lowercase().as_str() {
+       "doom" | "fire" => Some(Self::Doom),
+       "matrix" | "cmatrix" => Some(Self::Matrix),
++      "life" => Some(Self::Life),
+       _ => None,
+     }
+   }
+@@ -64,6 +73,7 @@ impl Kind {
+ pub enum AnimationSpec {
+   Doom(doom::Options),
+   Matrix(matrix::Options),
++  Life,
+ }
+ 
+ /// Construct an animation matching `spec`'s variant.
+@@ -71,6 +81,7 @@ pub fn build(spec: &AnimationSpec) -> Box<dyn Animation> {
+   match spec {
+     AnimationSpec::Doom(opts) => Box::new(doom::Doom::new(opts.clone())),
+     AnimationSpec::Matrix(opts) => Box::new(matrix::Matrix::new(opts.clone())),
++    AnimationSpec::Life => Box::new(life::Life::new()),
+   }
+ }
+ 
+@@ -81,6 +92,7 @@ impl Kind {
+     match self {
+       Self::Doom => AnimationSpec::Doom(doom::Options::default()),
+       Self::Matrix => AnimationSpec::Matrix(matrix::Options::default()),
++      Self::Life => AnimationSpec::Life,
+     }
+   }
+ }
+diff --git a/crates/tuigreet/src/ui/mod.rs b/crates/tuigreet/src/ui/mod.rs
+index a8195da..89f57a3 100644
+--- a/crates/tuigreet/src/ui/mod.rs
++++ b/crates/tuigreet/src/ui/mod.rs
+@@ -2,6 +2,7 @@
+ 
+ pub mod background;
+ pub mod bg_animation;
++pub mod carbon;
+ pub mod common;
+ mod i18n;
+ pub mod power;
+@@ -308,6 +309,7 @@ where
+       _ => self::prompt::draw_with_area(&mut greeter, f, main_area).ok(),
+     };
+ 
++    carbon::map_console(f.buffer_mut());
+     if !hide_cursor && let Some(cursor) = cursor {
+       f.set_cursor_position((cursor.0 - 1, cursor.1 - 1));
+     }
+diff --git a/crates/tuigreet/src/ui/prompt.rs b/crates/tuigreet/src/ui/prompt.rs
+index a70762f..eb6bc19 100644
+--- a/crates/tuigreet/src/ui/prompt.rs
++++ b/crates/tuigreet/src/ui/prompt.rs
+@@ -81,6 +81,13 @@ pub fn draw_with_area(
+   }
+ 
+   f.render_widget(block, container);
++  if theme.of(&[Themed::Title]).fg == Some(super::carbon::PALETTE[5])
++    && container.height > 0
++  {
++    for x in container.left()..container.right() {
++      f.buffer_mut()[(x, container.top())].set_fg(super::carbon::PALETTE[5]);
++    }
++  }
+ 
+   let (message, message_height) =
+     get_message_height(greeter, container_padding, 1);
+diff --git a/crates/tuigreet/src/ui/tests.rs b/crates/tuigreet/src/ui/tests.rs
+--- a/crates/tuigreet/src/ui/tests.rs
++++ b/crates/tuigreet/src/ui/tests.rs
+@@ -859,3 +859,5 @@ async fn test_matrix_animation_renders_and_form_stays_legible() {
+     "matrix glyphs must not bleed through the login form"
+   );
+ }
++
++include!("conway_tests.rs");

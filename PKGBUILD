@@ -13,7 +13,7 @@ conflicts=('greetd-tuigreet' 'tuigreet')
 source=("tuigreet-$pkgver.tar.gz::https://github.com/tuigreet/tuigreet/archive/refs/tags/$pkgver.tar.gz"
         'conway.patch')
 sha256sums=('e8b422ae7b32c3e82b2610664fea549b3148a7e661f4ae3b89b9a36eea1be8a9'
-            '234003d1c940b95786895051dbaa8e41a4de4640637c16d243438f27da91ea3a')
+            'ddbf5f06f8cdb800307cec1b00725fc80796dd58523219cf0d71948fbae529fd')
 
 prepare() {
   cd "$srcdir/tuigreet-$pkgver"

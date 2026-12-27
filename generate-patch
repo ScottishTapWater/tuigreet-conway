@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export LC_ALL=C
+
+add_file() {
+  diff -u --label /dev/null --label "b/$2" /dev/null "$1" || test "$?" -eq 1
+}
+
+{
+  cat integration.patch
+  add_file carbon-14.toml carbon-14.toml
+  for file in conway/*.rs conway/bg_animation/*.rs; do
+    add_file "$file" "crates/tuigreet/src/ui/${file#conway/}"
+  done
+} > conway.patch
+
+digest=$(sha256sum conway.patch | cut -d ' ' -f 1)
+sed -i -E "/^sha256sums=/!s/^([[:space:]]+')[0-9a-f]{64}('\\))$/\\1$digest\\2/" PKGBUILD

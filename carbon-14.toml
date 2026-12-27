@@ -1,0 +1,39 @@
+[session]
+command = "uwsm start -e -D Hyprland hyprland.desktop"
+
+[display]
+show_time = true
+time_format = "%a %d %b   %H:%M"
+show_title = true
+custom_title = "carbon-14"
+
+[remember]
+username = true
+
+[secret]
+mode = "characters"
+characters = "*"
+
+[layout]
+width = 50
+container_padding = 2
+prompt_padding = 1
+
+[layout.widgets.status_bar]
+show_session_status = false
+show_background = true
+
+[background]
+kind = "life"
+fps = 4
+
+[theme]
+border = "#29292e"
+title = "#ff2b93"
+text = "#ededf1"
+prompt = "#9b9ba6"
+input = "#ededf1"
+time = "#9b9ba6"
+action = "#9b9ba6"
+button = "#ff2b93"
+container = "#111114"

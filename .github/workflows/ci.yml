@@ -14,6 +14,8 @@ jobs:
     steps:
       - run: pacman -Syu --noconfirm --needed git rust cargo patch greetd
       - uses: actions/checkout@v4
+      - name: Generate the AUR patch
+        run: ./generate-patch
       - name: Build and test as unprivileged user
         run: |
           useradd -m builder
