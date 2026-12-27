@@ -4,45 +4,50 @@ on:
     - cron: '13 3 * * *'
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   update:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     container: archlinux:base-devel
     timeout-minutes: 40
+    outputs:
+      revision: ${{ steps.update.outputs.revision }}
     steps:
-      - run: pacman -Syu --noconfirm --needed git github-cli rust cargo patch curl greetd
+      - run: pacman -Syu --noconfirm --needed git github-cli rust patch curl greetd
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: true
       - name: Build and push a compatible release
+        id: update
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           latest=$(gh api repos/tuigreet/tuigreet/releases/latest --jq .tag_name)
+          [[ $latest =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           current=$(sed -n 's/^pkgver=//p' PKGBUILD)
-          test "$latest" != "$current" || exit 0
-          curl -fL "https://github.com/tuigreet/tuigreet/archive/refs/tags/$latest.tar.gz" -o "tuigreet-$latest.tar.gz"
-          digest=$(sha256sum "tuigreet-$latest.tar.gz" | cut -d ' ' -f 1)
-          old_digest=$(sed -n "s/^sha256sums=('\([^']*\)'.*/\1/p" PKGBUILD)
-          sed -i "s/^pkgver=.*/pkgver=$latest/;s/^pkgrel=.*/pkgrel=1/;s/$old_digest/$digest/" PKGBUILD
-          makepkg --printsrcinfo > .SRCINFO
+          (( $(vercmp "$latest" "$current") > 0 )) || exit 0
+          archive="tuigreet-$latest.tar.gz"
+          curl -fsSL "https://github.com/tuigreet/tuigreet/archive/refs/tags/$latest.tar.gz" -o "$archive"
+          digest=$(sha256sum "$archive" | cut -d ' ' -f 1)
+          sed -i -E "s/^pkgver=.*/pkgver=$latest/;s/^pkgrel=.*/pkgrel=1/; /^sha256sums=/s/[0-9a-f]{64}/$digest/" PKGBUILD
           useradd -m builder
-          chown -R builder:builder "$GITHUB_WORKSPACE"
-          runuser -u builder -- sh -c 'cd "$1" && makepkg --noconfirm --cleanbuild' _ "$GITHUB_WORKSPACE"
+          install -o builder -g builder PKGBUILD conway.patch "$archive" /home/builder/
+          runuser -u builder -- bash -ec 'cd /home/builder && makepkg --printsrcinfo' > .SRCINFO
+          runuser -u builder -- env -i HOME=/home/builder PATH=/usr/bin bash -ec 'cd /home/builder && makepkg --noconfirm --cleanbuild'
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config user.name github-actions
-          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add PKGBUILD .SRCINFO
           git commit -m "chore: update tuigreet to $latest"
-          git push
-      - name: Publish updated release to AUR
-        if: vars.AUR_READY == 'true'
-        uses: KSXGitHub/github-actions-deploy-aur@v3.0.1
-        with:
-          pkgname: greetd-tuigreet-carbon14
-          pkgbuild: ./PKGBUILD
-          assets: ./.SRCINFO ./carbon14.patch
-          commit_username: ${{ secrets.AUR_USERNAME }}
-          commit_email: ${{ secrets.AUR_EMAIL }}
-          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          git push origin HEAD:main
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  publish:
+    needs: update
+    if: needs.update.outputs.revision != ''
+    uses: ./.github/workflows/publish.yml
+    with:
+      revision: ${{ needs.update.outputs.revision }}
+    secrets: inherit

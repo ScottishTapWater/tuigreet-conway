@@ -1,23 +1,23 @@
 # Maintainer: James McMahon
-pkgname=greetd-tuigreet-carbon14
+pkgname=tuigreet-conway
 pkgver=0.11.2
 pkgrel=1
 pkgdesc='Tuigreet with a personal Carbon-14 Conway Life theme'
 arch=('x86_64')
-url='https://github.com/ScottishTapWater/carbon-14-tuigreet'
+url='https://github.com/ScottishTapWater/tuigreet-conway'
 license=('GPL-3.0-only')
 depends=('glibc' 'greetd' 'libgcc' 'systemd')
 makedepends=('cargo' 'patch')
 provides=('greetd-tuigreet' 'greetd-greeter' 'tuigreet')
 conflicts=('greetd-tuigreet' 'tuigreet')
 source=("tuigreet-$pkgver.tar.gz::https://github.com/tuigreet/tuigreet/archive/refs/tags/$pkgver.tar.gz"
-        'carbon14.patch')
+        'conway.patch')
 sha256sums=('e8b422ae7b32c3e82b2610664fea549b3148a7e661f4ae3b89b9a36eea1be8a9'
             '234003d1c940b95786895051dbaa8e41a4de4640637c16d243438f27da91ea3a')
 
 prepare() {
   cd "$srcdir/tuigreet-$pkgver"
-  patch -Np1 -i "$srcdir/carbon14.patch"
+  patch -Np1 -i "$srcdir/conway.patch"
 }
 
 build() {

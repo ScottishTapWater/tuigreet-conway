@@ -18,8 +18,16 @@ jobs:
         run: |
           useradd -m builder
           chown -R builder:builder "$GITHUB_WORKSPACE"
+          runuser -u builder -- makepkg --printsrcinfo | diff - .SRCINFO
           runuser -u builder -- sh -c 'cd "$1" && makepkg --noconfirm --cleanbuild' _ "$GITHUB_WORKSPACE"
       - name: Check package metadata
         run: |
-          pacman -Qip greetd-tuigreet-carbon14-[0-9]*.pkg.tar.zst | grep -F 'greetd-greeter'
-          bsdtar -tf greetd-tuigreet-carbon14-[0-9]*.pkg.tar.zst | grep -F 'usr/bin/tuigreet'
+          pacman -Qip tuigreet-conway-[0-9]*.pkg.tar.zst | grep -F 'greetd-greeter'
+          bsdtar -tf tuigreet-conway-[0-9]*.pkg.tar.zst | grep -F 'usr/bin/tuigreet'
+  publish:
+    needs: package
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    uses: ./.github/workflows/publish.yml
+    with:
+      revision: ${{ github.sha }}
+    secrets: inherit
