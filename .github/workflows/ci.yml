@@ -18,8 +18,8 @@ jobs:
         run: |
           useradd -m builder
           chown -R builder:builder "$GITHUB_WORKSPACE"
-          runuser -u builder -- sh -c 'cd "$1" && makepkg --syncdeps --noconfirm --cleanbuild' _ "$GITHUB_WORKSPACE"
+          runuser -u builder -- sh -c 'cd "$1" && makepkg --noconfirm --cleanbuild' _ "$GITHUB_WORKSPACE"
       - name: Check package metadata
         run: |
-          pacman -Qip greetd-tuigreet-carbon14-*.pkg.tar.zst | grep -F 'greetd-greeter'
+          pacman -Qip greetd-tuigreet-carbon14-[0-9]*.pkg.tar.zst | grep -F 'greetd-greeter'
           bsdtar -tf greetd-tuigreet-carbon14-[0-9]*.pkg.tar.zst | grep -F 'usr/bin/tuigreet'
