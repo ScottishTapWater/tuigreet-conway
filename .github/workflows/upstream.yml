@@ -11,7 +11,7 @@ jobs:
     container: archlinux:base-devel
     timeout-minutes: 40
     steps:
-      - run: pacman -Syu --noconfirm --needed git github-cli rust cargo patch curl
+      - run: pacman -Syu --noconfirm --needed git github-cli rust cargo patch curl greetd
       - uses: actions/checkout@v4
         with:
           persist-credentials: true
